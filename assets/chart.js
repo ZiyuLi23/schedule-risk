@@ -191,6 +191,31 @@ export function stackChart(svg, { rows, fmt = String, height } = {}) {
   });
 }
 
+/** Horizontal bridge (waterfall): steps [{ label, value, total? }]. Totals start at zero. */
+export function bridgeChart(svg, { steps, fmt = String, good = '#15803d', bad = '#b91c1c', totalColor = '#111' } = {}) {
+  const rowH = 30, height = steps.length * rowH + 30;
+  const f = frame(svg, { height, pad: [6, 64, 24, 150] });
+  let run = 0; const spans = steps.map(s => { if (s.total) { run = s.value; return [0, s.value]; } const a = run; run += s.value; return [a, run]; });
+  const ends = spans.map((sp, i) => steps[i].total ? [sp[1]] : sp).flat();
+  const mn = Math.min(...ends), hi = Math.max(...ends);
+  const from = mn > 0 ? Math.max(0, mn - (hi - mn) * 0.6) : mn;   // zoom in; totals are cut at the axis
+  const ticks = niceTicks(from, hi, 4), x0 = ticks[0], x1 = ticks.at(-1);
+  const X = v => f.l + (Math.max(v, x0) - x0) / (x1 - x0) * f.iw;
+  const g = el('g', {}, svg), tip = tooltip(svg), grid = el('g', { class: 'grid' }, g);
+  ticks.forEach(v => { el('line', { x1: X(v), x2: X(v), y1: f.t, y2: f.t + steps.length * rowH }, grid);
+    el('text', { x: X(v), y: f.t + steps.length * rowH + 16, 'text-anchor': 'middle' }, g).textContent = fmt(v); });
+  steps.forEach((s, i) => {
+    const [a, b] = spans[i], y = f.t + i * rowH + 5, h = rowH - 10;
+    const xa = X(Math.min(a, b)), w = Math.max(2, X(Math.max(a, b)) - xa);
+    el('text', { x: f.l - 10, y: y + h / 2 + 4, 'text-anchor': 'end', style: s.total ? 'fill:#111;font-weight:600' : 'fill:#444' }, g).textContent = s.label;
+    const rect = el('rect', { x: xa, y, width: w, height: h, rx: 3, fill: s.total ? totalColor : s.value >= 0 ? good : bad, opacity: s.total ? 0.85 : 0.9 }, g);
+    if (i < steps.length - 1) el('line', { x1: X(b), x2: X(b), y1: y + h, y2: y + rowH, stroke: '#bbb', 'stroke-dasharray': '2 2' }, g);
+    el('text', { x: xa + w + 6, y: y + h / 2 + 4, style: 'fill:#111;font-weight:600' }, g).textContent = (s.total || s.value < 0 ? '' : '+') + fmt(s.value);
+    rect.addEventListener('mousemove', () => tip.show(`${s.label}: <b>${(s.total || s.value < 0 ? '' : '+') + fmt(s.value)}</b>`, (xa + w / 2) / f.W, y / f.H));
+    rect.addEventListener('mouseleave', tip.hide);
+  });
+}
+
 // Small helpers shared by the apps.
 export const usd = (n, d = 0) => (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
 export const usdK = n => {

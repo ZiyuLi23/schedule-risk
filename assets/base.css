@@ -125,3 +125,6 @@ footer { border-top: 1px solid var(--line); margin-top: 72px; padding: 28px 20px
   .grid2, .grid3, .limits { grid-template-columns: 1fr; }
   .top nav a:not(.gh) { display: none; }
 }
+
+/* grid children may shrink below their content (wide tables scroll inside their card) */
+.tool > *, .stack > *, .grid2 > *, .grid3 > * { min-width: 0; }
